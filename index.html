@@ -737,6 +737,7 @@ async function sbLoadDashboard() {
       created_at: sbDubaiISO(b.created_at), customer_phone: phone, guest_name: b.customer_name || 'Guest', guest_number: phone.replace(/\D/g, '').slice(-6) || '—',
       cancel_reason: b.cancel_reason || '', events: b.events || [],
       customer_confirmed_at: b.customer_confirmed_at || null, cashback_status: b.cashback_status || 'none', wallet_amount: Number(b.wallet_amount || 0), refund_to: b.refund_to || null,
+      refunded_amount: Number(b.refunded_amount || 0), bank_refund_status: b.bank_refund_status || null, bank_refund_amount: Number(b.bank_refund_amount || 0), bank_refund_sent_at: b.bank_refund_sent_at || null, bank_refund_reference: b.bank_refund_reference || '', db_payment_method: b.payment_method || '', card_last4: b.card_last4 || '', applied_code: b.promo_code || '',
       items: (b.items || []).map((i) => ({ service_id: i.service_id, service_name: i.service_name, staff_id: i.specialist_id || 'any', staff_name: i.specialist_name || 'Any available', start: sbDubaiISO(i.starts_at), end: sbDubaiISO(i.ends_at), list_price: Number(i.price), discount: Number(i.discount || 0) })),
     });
   }));
@@ -776,7 +777,7 @@ async function sbLoadDashboard() {
     salons: outSalons, services: outServices, staff: outStaff, bookings: outBookings, customers: [...custMap.values()],
     gifts: outGifts, reviews: outReviews, blocks: outBlocks, packages: outPackages, memberships: plans, users: [],
     analytics_bookings: outBookings, analytics_reviews: outReviews,
-    analytics_membership_records: members.map((m) => ({ id: m.id, user_id: m.user_id, plan_id: m.plan_id, salon_id: m.salon_id, price: Number(m.price_paid), created_at: sbDubaiISO(m.created_at), expires_at: sbDubaiISO(m.ends_at) })),
+    analytics_membership_records: members.map((m) => ({ id: m.id, user_id: m.user_id, plan_id: m.plan_id, plan_name: m.plan_name, salon_id: m.salon_id, price: Number(m.price_paid), created_at: sbDubaiISO(m.created_at), expires_at: sbDubaiISO(m.ends_at) })),
     revenue_demo: 0, currency: 'AED', timezone: 'Asia/Dubai', demo_mode: false,
   };
   for (const k of Object.keys(_previewDashboard)) if (!(k in live)) delete _previewDashboard[k];
@@ -1975,7 +1976,7 @@ function v14SendCounts(send){
 }
 function v14NotificationModal(phone='',gift=''){const isGift=!!gift,c=data.customers.find(x=>x.phone===phone),scope=salonFilter==='all'?data.salons:data.salons.filter(s=>s.id===salonFilter),giftRow=isGift?data.gifts.find(g=>g.id===gift):null,sel=giftRow?.salon_id||scope[0]?.id||data.salons[0].id;showModal(isGift?'Send gift reminder':'Send notification',`<form id="v14-notification-form" data-gift="${e(gift||'')}"><p class="panel-sub">Send immediately after a required review-and-confirm step. Every send is recorded in the notification history.</p><label>Salon</label><select class="field-select" name="salon" ${isGift?'disabled':''}>${(isGift?[data.salons.find(s=>s.id===sel)]:scope).filter(Boolean).map(s=>`<option value="${e(s.id)}" ${s.id===sel?'selected':''}>${e(s.name)}</option>`).join('')}</select>${isGift?`<input type="hidden" name="salon" value="${e(sel)}">`:''}<label>Audience</label><select class="field-select" name="audience" id="v14-notification-audience"><option value="individual">Individual customer</option>${isGift?'':'<option value="salon">Customers of this salon</option>'}</select><div id="v14-notification-recipient"><label>Recipient mobile number</label><input class="field" name="recipient" required value="${e(giftRow?.recipient_phone||c?.phone||phone)}" placeholder="e.g. +971…"></div><label>Notification type</label><select class="field-select" name="kind">${[['service','Booking information'],['gift','Gift claim reminder'],['birthday','Birthday promotion'],['return','Return visit invitation'],['promotion','New offer']].map(([k,label])=>`<option value="${k}" ${(isGift?k==='gift':k==='service')?'selected':''}>${label}</option>`).join('')}</select><label>Title</label><input class="field" maxlength="90" name="title" required value="${e(isGift?'Your salon gift is waiting':'Saloné · Salon update')}"><label>Message</label><textarea class="field field-multiline" name="message" maxlength="600" required rows="4">${e(isGift?'You have a salon gift awaiting claim. Please open your original secure claim link to verify your mobile number.':'We have an update for you from Saloné.')}</textarea><div class="rule-note">Only eligible recipients will receive the message.</div><div class="dialog-footer"><button class="btnx secondary" type="button" data-action="close">Cancel</button><button class="btnx" type="submit">Review and send now →</button></div></form>`)}
 function v14ReviewSend(send){v14PendingSend=send;const counts=v14SendCounts(send);showModal('Confirm notification send',`<form id="v14-send-confirm"><p class="panel-sub">This action is immediate after confirmation.</p><div class="v14-send-summary"><div><b>Salon</b><span>${e(salonName(send.salon))}</span></div><div><b>Audience</b><span>${send.audience==='salon'?'Salon customers':e(send.phone)}</span></div><div><b>Notification</b><span>${e(send.title)}</span></div><div><b>Estimated reachable</b><strong>${counts.eligible}</strong></div><div><b>Push disabled</b><span>${counts.pushOff}</span></div><div><b>Marketing opt-outs</b><span>${counts.optedOut}</span></div><div><b>Unmatched numbers</b><span>${counts.unknown}</span></div></div><p class="muted">${e(send.message)}</p><label>Type <b>SEND</b> to confirm</label><input class="field" name="confirmation" autocomplete="off" placeholder="SEND" required><div class="dialog-footer"><button type="button" class="btnx secondary" data-action="close">Cancel</button><button class="btnx" type="submit">Confirm send</button></div></form>`)}
-renderNotifications=function(){const sent=(extras.notificationSendsV14||[]).filter(x=>salonFilter==='all'||x.salon===salonFilter);return `<div class="rule-note"><b>Immediate send workflow:</b> Compose → review recipients and message → type SEND → confirm. Push-disabled and marketing opt-out customers are excluded from successful delivery counts.</div>${panel('Notification management','Compose individual or salon-wide messages and confirm them before sending.',`<div class="partner-subheading"><b>${sent.length} send(s)</b><button class="btnx" data-action="v14-notification-open">+ Compose & send</button></div><div class="table-wrap"><table class="rows-table"><thead><tr><th>DATE</th><th>SALON</th><th>AUDIENCE</th><th>SUBJECT</th><th>REACHABLE</th><th>STATUS</th></tr></thead><tbody>${sent.slice().reverse().map(x=>`<tr><td>${e(dstr(x.at))}</td><td>${e(salonName(x.salon))}</td><td>${e(x.audience==='individual'?x.phone:'Salon customers')}</td><td>${e(x.title)}</td><td>${x.counts.eligible} eligible / ${x.counts.pushOff+x.counts.optedOut+x.counts.unknown} excluded</td><td>${tag('Recorded')}</td></tr>`).join('')||'<tr><td colspan="6">No notifications sent for assigned users. Create one above.</td></tr>'}</tbody></table></div>`)}`};
+renderNotifications=function(){const sent=(extras.notificationSendsV14||[]).filter(x=>salonFilter==='all'||x.salon===salonFilter);return `<div class="rule-note"><b>Immediate send workflow:</b> Compose → review recipients and message → type SEND → confirm. Push-disabled and marketing opt-out customers are excluded from successful delivery counts.</div>${panel('Notification management','Compose individual or salon-wide messages and confirm them before sending.',`<div class="partner-subheading"><b>${sent.length} send(s)</b><button class="btnx" data-action="v14-notification-open">+ Compose & send</button></div><div class="table-wrap"><table class="rows-table"><thead><tr><th>DATE</th><th>SALON</th><th>AUDIENCE</th><th>SUBJECT</th><th>REACHABLE</th><th>STATUS</th></tr></thead><tbody>${sent.slice().reverse().map(x=>`<tr><td>${e(dstr(x.at))}</td><td>${e(salonName(x.salon))}</td><td>${e(x.audience==='individual'?x.phone:'Salon customers')}</td><td>${e(x.title)}</td><td>${x.status==='sent'?`${x.counts.eligible} app ${x.counts.eligible===1?'customer':'customers'}`:x.status==='failed'?e(x.error||'Not sent'):'Sending…'}</td><td>${tag(x.status==='sent'?'Sent':x.status==='failed'?'Failed':'Sending')}</td></tr>`).join('')||'<tr><td colspan="6">No notifications sent for assigned users. Create one above.</td></tr>'}</tbody></table></div>`)}`};
 const v14GiftRowsBase=v13GiftRows;
 v13GiftRows=function(rows){return rows.map(g=>{const o=extras.giftOpsV13[g.id]||{},sent=(extras.notificationSendsV14||[]).filter(x=>x.giftId===g.id);return `<div class="gift-card v13-gift-row"><div class="gift-icon">♡</div><div class="gift-body"><div class="gift-top"><b>${e(g.id)} · ${e(g.service_name)}</b>${tag(g.claimed_at?'Claimed':'Awaiting claim')}</div><p>${e(salonName(g.salon_id))} · ${e(g.recipient_phone)} · Prepaid ${money(g.amount)}</p>${o.flag?'<small class="v13-flag">⚑ Follow-up flagged</small>':''}${o.note?`<p>${e(o.note)}</p>`:''}${sent.length?`<small>${sent.length} reminder(s) recorded</small>`:''}<div class="inline-actions"><button class="btnx secondary small" data-action="gift-detail" data-id="${e(g.id)}">Details</button><button class="btnx secondary small" data-action="v13-gift-note" data-id="${e(g.id)}">Notes / flag</button>${!g.claimed_at?`<button class="btnx small" data-action="v14-gift-send" data-id="${e(g.id)}">Send reminder now</button>`:''}</div></div></div>`}).join('')||empty('No gifts match these filters.');};
 
@@ -2018,7 +2019,7 @@ window.addEventListener('submit',async ev=>{
   if(form.id==='partner-package-form'){if(!hasAccess('offers.manage'))throw Error('Permission denied.');const selected=f.getAll('service'),from=String(f.get('from')),until=String(f.get('until'));if(selected.length<2)throw Error('Select at least two package services.');if(from>until)throw Error('Package end date cannot precede start date.');const key=id||('custom-'+salon+'-'+Date.now()),base=packageList().find(p=>p.id===key);extras.packageOverrides[key]={...base,id:key,salon_id:salon,name:String(f.get('name')).trim(),description:String(f.get('description')).trim(),price:Number(f.get('price')),service_ids:JSON.stringify(selected),from,until,state:f.get('state'),active:f.get('state')==='active'};v13Store();closeModal();render();toast('Package and timeline saved.');return}
   if(form.id==='v14-roster-bulk-form'){if(!hasAccess('team.manage'))throw Error('Permission denied.');const people=f.getAll('staff'),days=f.getAll('day'),off=f.has('off'),start=String(f.get('start')||''),end=String(f.get('end')||''),note=String(f.get('note')||'').trim();if(!people.length||!days.length)throw Error('Select technicians and days.');if(!off&&(!start||!end||start>=end))throw Error('Enter a valid shift time.');const problems=[];for(const id of people)for(const day of days){const t=data.staff.find(t=>t.id===id);if(!t)throw Error('Technician unavailable.');const items=data.bookings.filter(b=>b.day===day&&['pending','accepted','confirmed'].includes(b.status)).flatMap(b=>b.items.filter(it=>it.staff_id===id));if(items.some(it=>off||hm(it.start)<start||hm(it.end)>end))problems.push(`${t.name} on ${day}`)}if(problems.length)throw Error('Roster conflicts with bookings: '+problems.slice(0,3).join(', '));for(const id of people)for(const day of days)extras.shiftRosterV13[id+'|'+day]={off,start,end,note};v13Store();closeModal();render();toast('Updated '+people.length+' technician(s) across '+days.length+' day(s).');return}
   if(form.id==='v14-notification-form'){if(!hasAccess('notifications.manage')&&!form.dataset.gift)throw Error('No permission to send notifications.');if(form.dataset.gift&&!hasAccess('gifts.manage'))throw Error('No permission for gift reminders.');const send={salon:String(f.get('salon')),audience:String(f.get('audience')),phone:String(f.get('recipient')||'').trim(),kind:String(f.get('kind')),title:String(f.get('title')).trim(),message:String(f.get('message')).trim(),giftId:form.dataset.gift||''};if(!send.salon||!send.message||!send.title)throw Error('Complete all message details.');if(send.audience==='individual'&&!send.phone)throw Error('Enter a recipient number.');if(send.giftId){const gift=data.gifts.find(g=>g.id===send.giftId);if(!gift||gift.recipient_phone!==send.phone||gift.salon_id!==send.salon)throw Error('Gift recipient and salon must match the original purchase.');if(gift.claimed_at)throw Error('Gift has already been claimed.');}v14ReviewSend(send);return}
-  if(form.id==='v14-send-confirm'){if(String(f.get('confirmation')||'').trim().toUpperCase()!=='SEND')throw Error('Type SEND exactly to confirm.');if(!v14PendingSend)throw Error('No notification is awaiting confirmation.');const send=v14PendingSend,counts=v14SendCounts(send);extras.notificationSendsV14.push({id:'sim-'+Date.now(),...send,counts,at:new Date().toISOString(),status:'simulated'});v13Store();v14PendingSend=null;closeModal();render();toast('Send recorded · '+counts.eligible+' reachable, '+(counts.optedOut+counts.pushOff+counts.unknown)+' excluded. No real notification sent.');return}
+  if(form.id==='v14-send-confirm'){if(String(f.get('confirmation')||'').trim().toUpperCase()!=='SEND')throw Error('Type SEND exactly to confirm.');if(!v14PendingSend)throw Error('No notification is awaiting confirmation.');const send=v14PendingSend,counts=v14SendCounts(send);extras.notificationSendsV14.push({id:'sim-'+Date.now(),...send,counts,at:new Date().toISOString(),status:'simulated'});v13Store();v14PendingSend=null;closeModal();render();toast('Sending to the Saloné app…');return}
  }catch(err){toast(err.message,true)}
 },true);
 render();
@@ -2710,7 +2711,7 @@ render=function(){
       if(b.status==='checked_in'&&hasAccess('bookings.treatment'))choices.push(['start','Start treatment','']);
       if(b.status==='in_progress'&&hasAccess('bookings.treatment'))choices.push(['finish','Complete treatment','']);
     }
-    showModal(`Booking ${b.id}`,`<div class="v15-detail-grid"><div><small>Guest</small><strong>${e(b.guest_name||'Guest')}</strong><small>${e(b.customer_phone||'')}</small></div><div><small>Salon</small><strong>${e(salonName(b.salon_id))}</strong></div><div><small>Appointment status</small>${tag(b.status)}</div><div><small>Payment status</small>${v15PaymentBadge(b)}<small>${e(v15Method(b))}</small></div><div><small>Final visit value</small><strong>${money(v21Invoice(b))}</strong><small>${v21Invoice(b)>b.total?`${v21Rows(b).length} add-on service(s)`:"Original services"}</small></div><div><small>Services</small><strong>${b.items.length} booked</strong></div></div><h3>Services, specialists & times</h3>${services}${v21Rows(b).length?`<h3>Additional services during visit</h3>${v21Rows(b).map(x=>`<div class="v17-service"><strong>${e(x.name)}</strong><b>${money(x.price)}</b></div>`).join('')}`:''}${reason?`<div class="rule-note"><b>Cancellation:</b> ${e(reason.category)} — ${e(reason.note)}</div>`:''}<div class="v15-actions-foot">${choices.map(([type,label,color])=>`<button class="btnx ${color}" data-v17="${type}" data-id="${e(b.id)}">${label}</button>`).join('')}${hasAccess('checkout.view')?`<button class="btnx secondary" data-v17="payment" data-id="${e(b.id)}">Payment status</button>`:''}<button class="btnx secondary" data-action="close">Close</button></div><details class="v15-audit"><summary>Activity history</summary>${logs.map(x=>`<p>${e(x.action)}</p>`).join('')||'No changes'}</details>`);
+    showModal(`Booking ${b.id}`,`<div class="v15-detail-grid"><div><small>Guest</small><strong>${e(b.guest_name||'Guest')}</strong><small>${e(b.customer_phone||'')}</small></div><div><small>Salon</small><strong>${e(salonName(b.salon_id))}</strong></div><div><small>Appointment status</small>${tag(b.status)}</div><div><small>Payment status</small>${v15PaymentBadge(b)}<small>${e(v15Method(b))}</small></div><div><small>Final visit value</small><strong>${money(v21Invoice(b))}</strong><small>${v21Invoice(b)>b.total?`${v21Rows(b).length} add-on service(s)`:"Original services"}</small></div><div><small>Services</small><strong>${b.items.length} booked</strong></div></div>${b.customer_confirmed_at?`<div class="rule-note"><b>Guest confirmed:</b> she is coming (${e(hm(sbDubaiISO(b.customer_confirmed_at)))})</div>`:(b.status==='confirmed'&&b.day===today()?`<div class="rule-note"><b>Guest confirmation:</b> waiting · she is asked one hour before her appointment.</div>`:'')}${b.cashback>0&&b.cashback_status==='pending'?`<div class="rule-note"><b>Cash back:</b> ${money(b.cashback)} pending · added to the guest's wallet when you check her in.</div>`:''}${b.wallet_amount>0?`<div class="rule-note"><b>Paid online:</b> ${money(b.wallet_amount)} from the Saloné wallet + ${money(Math.max(0,b.amount_paid-b.wallet_amount))} by card.</div>`:''}${b.refund_to==='bank'?`<div class="rule-note"><b>Refund:</b> to the guest's bank card (up to 2 weeks).</div>`:''}<h3>Services, specialists & times</h3>${services}${v21Rows(b).length?`<h3>Additional services during visit</h3>${v21Rows(b).map(x=>`<div class="v17-service"><strong>${e(x.name)}</strong><b>${money(x.price)}</b></div>`).join('')}`:''}${reason?`<div class="rule-note"><b>Cancellation:</b> ${e(reason.category)} — ${e(reason.note)}</div>`:''}<div class="v15-actions-foot">${choices.map(([type,label,color])=>`<button class="btnx ${color}" data-v17="${type}" data-id="${e(b.id)}">${label}</button>`).join('')}${hasAccess('checkout.view')?`<button class="btnx secondary" data-v17="payment" data-id="${e(b.id)}">Payment status</button>`:''}<button class="btnx secondary" data-action="close">Close</button></div><details class="v15-audit"><summary>Activity history</summary>${logs.map(x=>`<p>${e(x.action)}</p>`).join('')||'No changes'}</details>`);
   };
   bookingModal=function(id){const b=data.bookings.find(x=>x.id===id);if(b)v15Details(b);};
   const priorUpdate=v15UpdateBooking;
@@ -3465,7 +3466,7 @@ function validBranch(b){return accessible().has(b.salon_id)&&(salonFilter==='all
 function bookings(){return (data?.bookings||[]).filter(validBranch)}
 function profileBookings(c){return bookings().filter(b=>(c.phone&&b.customer_phone===c.phone)||(c.id!=null&&b.user_id===c.id)).sort((a,b)=>String(b.day).localeCompare(String(a.day)))}
 function memberForCustomer(c,bs){const linked=(data.analytics_membership_records||[]).filter(m=>m.user_id===c.id);if(linked.length)return linked;/* A small, consistently seeded set of memberships for prototype users only. */if(!bs.length||Number(c.id)%5!==0)return [];const salon=bs[0].salon_id;return [{id:'DEMO-MEMBER-'+c.id,user_id:c.id,plan_id:Number(c.id)%2?'vip':'circle',salon_id:salon,price:Number(c.id)%2?299:149,created_at:'2026-09-15T10:00:00+04:00',expires_at:'2027-09-15T10:00:00+04:00',demo:true}];}
-function listCustomers(){const list=(data?.customers||[]).filter(c=>(salonFilter==='all'&&accessible().size===data.salons.length)||profileBookings(c).length>0);const q=userUI.search.trim().toLowerCase();return (q?list.filter(c=>[c.full_name,c.phone,c.email,c.guest_number,c.id].some(s=>String(s??'').toLowerCase().includes(q))):list).sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||'')))}
+function listCustomers(){const list=(data?.customers||[]).filter(c=>/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(c.id||''))).filter(c=>(salonFilter==='all'&&accessible().size===data.salons.length)||profileBookings(c).length>0);const q=userUI.search.trim().toLowerCase();return (q?list.filter(c=>[c.full_name,c.phone,c.email,c.guest_number,c.id].some(s=>String(s??'').toLowerCase().includes(q))):list).sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||'')))}
 function vouchers(b){const r=extras.v21PaymentRecords?.[b.id]?.receipts||[];const v=r.filter(x=>x.method==='Gift Voucher').reduce((s,x)=>s+n(x.amount),0);return round(v+(extras.v17Payments?.[b.id]?.method==='Gift Voucher'&&extras.v17Payments[b.id].status==='paid'?n(b.total):0));}
 function records(b){return extras.v22RefundRecords[b.id]||[]}
 function refundTotal(b){return round(records(b).filter(x=>x.status==='processed').reduce((s,x)=>s+n(x.amount),0))}
@@ -3486,14 +3487,14 @@ function renderUsers(){const filtered=listCustomers(),page=Math.max(1,Math.min(u
  <section class="v22-panel"><div class="v22-panel-head"><div><h2>App Users</h2><p>Customer profiles and booking history</p></div><div class="v22-actions"><input class="field" id="v22-user-search" aria-label="Find customers" type="search" placeholder="Search name, phone, email or user ID" value="${esc(userUI.search)}"><button type="button" class="btnx secondary small" data-v22="export-users" ${hasAccess('app-users.export')?'':'hidden'}>Export CSV</button></div></div>
  <div class="table-wrap"><table class="rows-table v22-table"><thead><tr><th>Guest</th><th>Phone</th><th>Email</th><th>Joined</th><th>Visits</th><th>Visit value</th><th>Action</th></tr></thead><tbody>${rows.map(c=>{const bs=profileBookings(c),completed=bs.filter(b=>b.status==='completed');return `<tr><td><strong>${esc(c.full_name||'Guest')}</strong><small>App user #${esc(c.guest_number||c.id)}</small></td><td>${esc(c.phone||'—')}</td><td>${esc(c.email||'—')}</td><td>${cdate(c.created_at)}</td><td>${completed.length} <small>${bs.length} total bookings</small></td><td>${fmt(completed.reduce((s,b)=>s+billed(b),0))}</td><td><button class="btnx secondary small" data-v22="open-user" data-phone="${esc(c.phone)}">View profile</button></td></tr>`}).join('')||'<tr><td colspan="7"><div class="empty">No matching app users.</div></td></tr>'}</tbody></table></div>${pager(total,page,userUI.pageSize,'users')}</section></div>`;}
 function openUser(phone){if(!hasAccess('app-users.view'))return toast('Access denied.',true);const c=(data?.customers||[]).find(u=>u.phone===phone);if(!c||!profileBookings(c).length)return toast('Customer not found for your locations.',true);const bs=profileBookings(c),done=bs.filter(b=>b.status==='completed'),gifts=(data.gifts||[]).filter(g=>(g.recipient_phone===c.phone||g.claimed_by===c.id)&&accessible().has(g.salon_id)&&(salonFilter==='all'||g.salon_id===salonFilter));const memberships=memberForCustomer(c,bs);const p=`<div class="v22-profile-head"><div><div class="v22-avatar">${esc((c.full_name||'G').slice(0,1))}</div><h3>${esc(c.full_name||'Guest')}</h3><span>App user #${esc(c.guest_number||c.id)}</span></div><div>${stat('Completed visits',done.length)} ${stat('Visit value',fmt(done.reduce((s,b)=>s+billed(b),0)))}</div></div>
- <div class="v22-facts">${[['Mobile',c.phone],['Email',c.email],['Date of birth',c.dob],['Gender',c.gender],['Nationality',c.nationality],['Joined',cdate(c.created_at)],['Phone verification','Not recorded'],['Email verification','Not recorded']].map(([label,value])=>`<div><small>${esc(label)}</small><b>${esc(value||'Not provided')}</b></div>`).join('')}</div>
+ <div class="v22-facts">${[['Mobile',c.phone],['Email',c.email],['Date of birth',c.dob],['Gender',c.gender],['Nationality',c.nationality],['Joined',cdate(c.created_at)],['Saloné wallet',c.wallet_balance==null?'Managers only':fmt(c.wallet_balance)],['Pending cash back',fmt(c.pending_cashback||0)],['Open complaints',String(c.open_complaints||0)],['Unread app messages',String(c.unread_notifications||0)]].map(([label,value])=>`<div><small>${esc(label)}</small><b>${esc(value||'Not provided')}</b></div>`).join('')}</div>
  <div class="v22-profile-tabs" role="tablist">${[['visits','Visit history'],['transactions','Transactions'],['memberships','Memberships'],['gifts','Gifts']].map(([id,label])=>`<button type="button" data-v22="user-tab" data-u-tab="${id}" class="${id==='visits'?'selected':''}">${label}</button>`).join('')}</div>
  <div class="v22-detail" id="v22-user-tab-content">${userDetail('visits',bs,gifts,memberships)}</div>`;
- showModal('App user · '+esc(c.full_name||c.phone),p,'<div class="dialog-footer"><button class="btnx secondary" data-action="close" type="button">Close</button></div>'); userUI.selected=phone;
+ showModal('App user · '+esc(c.full_name||c.phone),p,'<div class="dialog-footer"><button class="btnx secondary" data-action="close" type="button">Close</button>'+(hasAccess('notifications.manage')?`<button class="btnx" type="button" data-action="v14-notification-open" data-phone="${esc(c.phone)}">Send a message to the app</button>`:'')+'</div>'); userUI.selected=phone;
 }
 function userDetail(section,bs,gifts,memberships){if(section==='visits')return `<div class="table-wrap"><table class="rows-table"><thead><tr><th>Booking ID</th><th>Salon</th><th>Services</th><th>Date</th><th>Status</th><th>Value</th></tr></thead><tbody>${bs.map(b=>`<tr><td>${esc(b.id)}</td><td>${esc(salonName(b.salon_id))}</td><td>${esc((b.items||[]).map(x=>x.service_name).join(', ')||'—')}</td><td>${cdate(b.day)}</td><td>${esc(b.status.replace(/_/g,' '))}</td><td>${fmt(billed(b))}</td></tr>`).join('')||'<tr><td colspan="6">No visits</td></tr>'}</tbody></table></div>`;
  if(section==='transactions')return `<div class="table-wrap"><table class="rows-table"><thead><tr><th>Booking</th><th>Payment status</th><th>Amount</th><th>Net</th><th>Proof</th></tr></thead><tbody>${bs.map(b=>`<tr><td>${esc(b.id)}</td><td>${statusPill(b)}</td><td>${fmt(billed(b))}</td><td>${fmt(net(b))}</td><td><button class="btnx secondary small" data-v22="proof" data-id="${esc(b.id)}" ${hasAccess('finance.view')?'':'disabled'}>View</button></td></tr>`).join('')||'<tr><td colspan="5">No transactions</td></tr>'}</tbody></table></div>`;
- if(section==='memberships')return memberships.length?`<div class="v22-records">${memberships.map(m=>`<div><strong>${esc(m.plan_id==='vip'?'VIP Membership':'Beauty Circle')}</strong><span>${esc(m.salon_id?salonName(m.salon_id)+' · ':'')}${fmt(m.price)} · ${cdate(m.created_at)} – ${cdate(m.expires_at)}</span></div>`).join('')}</div>`:'<div class="empty">No membership purchases linked to this app user.</div>';
+ if(section==='memberships')return memberships.length?`<div class="v22-records">${memberships.map(m=>`<div><strong>${esc(m.plan_name||(m.plan_id==='vip'?'VIP Membership':'Beauty Circle'))}</strong><span>${esc(m.salon_id?salonName(m.salon_id)+' · ':'')}${fmt(m.price)} · ${cdate(m.created_at)} – ${cdate(m.expires_at)}</span></div>`).join('')}</div>`:'<div class="empty">No membership purchases linked to this app user.</div>';
  if(section==='gifts')return gifts.length?`<div class="v22-records">${gifts.map(g=>`<div><strong>${esc(g.id)}</strong><span>${esc(salonName(g.salon_id))} · ${esc(g.service_name||'Gift')} · ${fmt(g.amount)} · ${g.claimed_at?'Claimed':'Not claimed'}</span></div>`).join('')}</div>`:'<div class="empty">No gift records linked to this app user.</div>';
  return '';
 }
@@ -3725,7 +3726,8 @@ render();
     for (const c of _previewDashboard.customers || []) {
       const p = profiles.get(c.id);
       if (!p) continue;
-      Object.assign(c, { full_name: p.full_name || c.full_name, phone: c.phone || p.phone, email: p.email || '', dob: p.date_of_birth || '', gender: p.gender ? p.gender[0].toUpperCase() + p.gender.slice(1) : '', created_at: p.created_at ? sbDubaiISO(p.created_at) : c.created_at });
+      Object.assign(c, { full_name: p.full_name || c.full_name, phone: c.phone || p.phone, email: p.email || '', dob: p.date_of_birth || '', gender: p.gender ? p.gender[0].toUpperCase() + p.gender.slice(1) : '', created_at: p.created_at ? sbDubaiISO(p.created_at) : c.created_at,
+        wallet_balance: p.wallet_balance, pending_cashback: Number(p.pending_cashback || 0), open_complaints: Number(p.open_complaints || 0), unread_notifications: Number(p.unread_notifications || 0) });
     }
     return live;
   };
@@ -3805,6 +3807,381 @@ render();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) { if (win) win.close(); toast(sbErr(err), true); }
   }, true);
+})();
+</script>
+<script id="salone-live-data-4">
+/* ===================================================================
+   Saloné Partner Portal · LIVE DATA (part 4: app ⇄ portal, 2026-12-06)
+   - Offers, promo codes and packages are saved to the database the app uses.
+   - Customer Care: complaints and account-deletion requests from the app.
+   - Notifications are delivered to the inbox in the app.
+   - Refunds approved in Finance go back to the customer; "Can't make it" bank refunds are tracked.
+   =================================================================== */
+(function () {
+  'use strict';
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const esc = (v) => e(v == null ? '' : String(v));
+  const aed = (v) => money(r2(v));
+  const sig = (o) => JSON.stringify(o);
+  const when = (v) => { if (!v) return '—'; const d = new Date(v); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('en-AE', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Dubai' }); };
+  SB.care = []; SB.offerSnap = {}; SB.codeSnap = {}; SB.packSnap = {};
+
+  /* ---------- Loading ---------- */
+  const baseLoadDashboard = sbLoadDashboard;
+  sbLoadDashboard = async function () {
+    const live = await baseLoadDashboard();
+    const ids = [...new Set(SB.access.map((a) => a.salon_id))];
+    const [promos, promoSvc, codes, care, sends] = await Promise.all([
+      sbQ(SBC.from('promotions').select('*').in('salon_id', ids)).catch(() => []),
+      sbQ(SBC.from('promotion_services').select('promotion_id, service_id')).catch(() => []),
+      sbQ(SBC.from('promo_codes').select('*').in('salon_id', ids)).catch(() => null),
+      sbRpc('care_list').catch(() => null),
+      Promise.all(ids.map((id) => sbRpc('salon_notification_sends', { p_salon: id }).catch(() => []))),
+    ]);
+    SB.integrationReady = codes !== null && care !== null;
+    SB.care = care || [];
+    extras.offersV13 ||= {}; extras.codesV13 ||= {}; extras.offerStateV23 ||= {};
+    SB.offerSnap = {}; SB.codeSnap = {};
+    for (const id of ids) {
+      // Offers = the salon's promotions in the app
+      extras.offersV13[id] = promos.filter((p) => p.salon_id === id && p.discount_type === 'percentage').map((p) => {
+        const o = { id: p.id, salon_id: id, name: p.name, percent: Number(p.discount_value), serviceIds: promoSvc.filter((x) => x.promotion_id === p.id).map((x) => x.service_id).sort(), from: p.starts_on, until: p.ends_on, state: p.paused ? (extras.offerStateV23[p.id] || 'inactive') : 'active' };
+        SB.offerSnap[p.id] = sig(o); return o;
+      });
+      // Promo codes customers type at checkout
+      if (codes) extras.codesV13[id] = codes.filter((c) => c.salon_id === id).map((c) => {
+        const o = { id: c.id, salon_id: id, name: c.name, code: c.code, percent: Number(c.percent), from: c.starts_on, until: c.ends_on, state: c.active ? 'active' : (extras.offerStateV23[c.id] || 'inactive'), maxUses: c.max_uses || '', used: c.used_count };
+        SB.codeSnap[c.id] = sig(o); return o;
+      });
+    }
+    // Packages: the database is the source. Package edits kept only on this computer before (never in the app) are dropped once.
+    if (!SB.packLoaded) { extras.packageOverrides = {}; SB.packLoaded = true; }
+    SB.packSnap = {};
+    for (const p of _previewDashboard.packages || []) SB.packSnap[p.id] = sig({ name: p.name, price: Number(p.price), service_ids: [...JSON.parse(p.service_ids || '[]')].sort(), active: !!p.active });
+    // Notifications sent from any computer (and automatic campaigns) appear in the history
+    extras.notificationSendsV14 ||= [];
+    const known = new Set(extras.notificationSendsV14.map((x) => x.db).filter(Boolean));
+    for (const x of sends.flat()) {
+      if (known.has(x.id)) { const row = extras.notificationSendsV14.find((y) => y.db === x.id); if (row) row.counts = { ...row.counts, eligible: x.recipients }; continue; }
+      extras.notificationSendsV14.push({ id: 'db-' + x.id, db: x.id, salon: x.salon_id, audience: x.audience === 'salon' ? 'salon' : 'individual', phone: x.phone || '', kind: x.kind, title: x.title, message: x.body, giftId: x.gift_id || '', counts: { eligible: x.recipients, pushOff: 0, optedOut: 0, unknown: 0 }, at: x.created_at, status: 'sent' });
+    }
+    // Finance: wallet part of each payment, and refunds already made in the database
+    extras.v22RefundRecords ||= {};
+    for (const b of _previewDashboard.bookings) {
+      b.rewards_used = r2(b.wallet_amount || 0);
+      const list = (extras.v22RefundRecords[b.id] || []).filter((x) => x.id !== 'db-' + b._uuid);
+      const local = list.filter((x) => x.status === 'processed').reduce((s, x) => s + Number(x.amount || 0), 0);
+      const dbOnly = r2((b.refunded_amount || 0) - local);
+      if (dbOnly > 0.009) list.push({ id: 'db-' + b._uuid, amount: dbOnly, status: 'processed', reason: b.bank_refund_status ? 'Customer couldn’t make it · refund to her bank card' : (b.cancel_reason || 'Refunded'), requestedAt: b.created_at, to: b.bank_refund_status ? 'bank' : 'wallet', db: true });
+      if (list.length) extras.v22RefundRecords[b.id] = list; else delete extras.v22RefundRecords[b.id];
+    }
+    return live;
+  };
+
+  /* ---------- Saving offers, promo codes and packages ---------- */
+  const salonIdsNow = () => [...new Set(SB.access.map((a) => a.salon_id))];
+  const priceOf = (id) => Number(_previewDashboard.services.find((s) => s.id === id)?.price || 0);
+  async function pushOffers() {
+    let changed = false;
+    for (const salon of salonIdsNow()) {
+      const offers = extras.offersV13[salon] || [];
+      for (const o of offers) {
+        const svc = [...(o.serviceIds || [])].filter((x) => UUID.test(x)).sort();
+        const mine = { ...o, serviceIds: svc };
+        if (UUID.test(o.id) && SB.offerSnap[o.id] === sig(mine)) continue;
+        if (!(o.percent > 0 && o.percent <= 70)) throw Error('Offers can be 1–70% off.');
+        if (!svc.length) throw Error('Choose at least one service for the offer “' + o.name + '”.');
+        if (o.state === 'active') for (const other of offers) {
+          if (other === o || other.state !== 'active' || other.until < o.from || other.from > o.until) continue;
+          const both = svc.find((x) => (other.serviceIds || []).includes(x));
+          if (both) throw Error('“' + (_previewDashboard.services.find((s) => s.id === both)?.name || 'A service') + '” is already in the active offer “' + other.name + '”. One offer per service at a time.');
+        }
+        if (o.state !== 'active') extras.offerStateV23[o.id] = o.state;
+        const row = { name: o.name, discount_type: 'percentage', discount_value: o.percent, starts_on: o.from, ends_on: o.until, paused: o.state !== 'active' };
+        let id = o.id;
+        if (!UUID.test(id)) {
+          id = (await sbQ(SBC.from('promotions').insert({ ...row, salon_id: salon, audience: 'all' }).select('id').single())).id;
+          if (o.state !== 'active') extras.offerStateV23[id] = o.state;
+        } else {
+          await sbQ(SBC.from('promotions').update(row).eq('id', id));
+          await sbQ(SBC.from('promotion_services').delete().eq('promotion_id', id));
+        }
+        await sbQ(SBC.from('promotion_services').insert(svc.map((service_id) => ({ promotion_id: id, service_id }))));
+        changed = true;
+      }
+      for (const c of extras.codesV13[salon] || []) {
+        if (UUID.test(c.id) && SB.codeSnap[c.id] === sig(c)) continue;
+        const code = String(c.code || '').toUpperCase();
+        if (!/^[A-Z0-9]{4,16}$/.test(code)) throw Error('A promo code has 4–16 letters or numbers, e.g. GLOW15.');
+        if (!(c.percent > 0 && c.percent <= 70)) throw Error('Promo codes can be 1–70% off.');
+        if (c.until < c.from) throw Error('The promo code end date cannot be before its start date.');
+        if (c.state !== 'active') extras.offerStateV23[c.id] = c.state;
+        const row = { name: c.name, code, percent: c.percent, starts_on: c.from, ends_on: c.until, max_uses: Number(c.maxUses) > 0 ? Number(c.maxUses) : null, active: c.state === 'active' };
+        if (!UUID.test(c.id)) await sbQ(SBC.from('promo_codes').insert({ ...row, salon_id: salon }));
+        else await sbQ(SBC.from('promo_codes').update(row).eq('id', c.id));
+        changed = true;
+      }
+    }
+    // Packages
+    for (const [key, ov] of Object.entries(extras.packageOverrides || {})) {
+      if (!ov || ov.deleted) continue;
+      const ids = JSON.parse(ov.service_ids || '[]').filter((x) => UUID.test(x)).sort();
+      const want = { name: String(ov.name || '').trim(), price: Number(ov.price), service_ids: ids, active: (ov.state || 'active') === 'active' };
+      if (UUID.test(key) && SB.packSnap[key] === sig(want)) { delete extras.packageOverrides[key]; continue; }
+      const full = ids.reduce((s, id) => s + priceOf(id), 0);
+      const bad = !want.name ? 'Enter a package name.' : ids.length < 2 ? 'A package needs at least two services.'
+        : !(want.price > 0) || want.price >= full ? 'The package price must be lower than the services bought separately (AED ' + r2(full) + '). Not saved.' : '';
+      if (bad) { delete extras.packageOverrides[key]; throw Error(bad); }
+      let id = key;
+      if (!UUID.test(key)) {
+        if (!ov.salon_id) continue;
+        id = (await sbQ(SBC.from('packages').insert({ salon_id: ov.salon_id, name: want.name, price: want.price, active: want.active }).select('id').single())).id;
+      } else {
+        await sbQ(SBC.from('packages').update({ name: want.name, price: want.price, active: want.active }).eq('id', key));
+        await sbQ(SBC.from('package_services').delete().eq('package_id', key));
+      }
+      await sbQ(SBC.from('package_services').insert(ids.map((service_id) => ({ package_id: id, service_id }))));
+      delete extras.packageOverrides[key];
+      changed = true;
+    }
+    return changed;
+  }
+
+  /* ---------- Delivering notifications to the app ---------- */
+  async function pushNotifications() {
+    let changed = false;
+    for (const x of extras.notificationSendsV14 || []) {
+      if (x.db || x.status === 'failed' || x.status === 'sent') continue;
+      try {
+        const res = await sbRpc('salon_send_notification', { p_salon: x.salon, p_title: x.title, p_body: x.message, p_kind: x.kind, p_audience: x.audience === 'salon' ? 'salon' : 'individual', p_phone: x.phone || null, p_gift: UUID.test(x.giftId || '') ? x.giftId : null });
+        Object.assign(x, { db: res.id, status: 'sent', counts: { eligible: res.recipients, pushOff: 0, optedOut: 0, unknown: 0 } });
+        toast(res.recipients === 1 ? 'Sent to the customer’s Saloné app.' : 'Sent to ' + res.recipients + ' customers in the Saloné app.');
+      } catch (err) {
+        Object.assign(x, { status: 'failed', error: sbErr(err) });
+        toast(sbErr(err), true);
+      }
+      changed = true;
+    }
+    return changed;
+  }
+
+  const baseSync = sbSync;
+  sbSync = async function () {
+    if (SB.syncing) { SB.again = true; return; }
+    let mine = false;
+    if (SB.ready && token) {
+      SB.syncing = true;
+      try {
+        if (!SB.integrationReady) throw Error('The database update is not installed yet. Run supabase/update-2026-12-06.sql in Supabase.');
+        mine = (await pushOffers()) || mine;
+      } catch (err) { toast(sbErr(err), true); mine = true; }
+      try { mine = (await pushNotifications()) || mine; } catch (err) { toast(sbErr(err), true); }
+      SB.syncing = false;
+    }
+    await baseSync();
+    if (mine) { extrasSaveLocal(); try { await load(); } catch (_) {} }
+  };
+
+  /* ---------- Opening hours can't leave upcoming bookings outside ---------- */
+  const fetchBefore = window.fetch;
+  window.fetch = async function (url, options = {}) {
+    if (String(url).startsWith('/api/admin/settings')) {
+      const body = options.body ? JSON.parse(options.body) : {};
+      const clash = (_previewDashboard.bookings || []).filter((b) => b.salon_id === body.salon_id && ['pending', 'accepted', 'confirmed'].includes(b.status) && b.day >= today()
+        && (b.items || []).some((i) => i.start.slice(11, 16) < body.opens || i.end.slice(11, 16) > body.closes));
+      if (body.opens && body.closes && clash.length) {
+        return { ok: false, status: 400, json: async () => ({ error: clash.length + ' upcoming booking(s) fall outside ' + body.opens + '–' + body.closes + ' (e.g. ' + clash[0].id + '). Reschedule them first.' }) };
+      }
+    }
+    return fetchBefore(url, options);
+  };
+
+  /* ---------- Customer Care ---------- */
+  const careUI = { status: 'open', kind: 'all', search: '' };
+  const KIND = { complaint: 'Complaint', account_deletion: 'Account deletion', support: 'Support' };
+  const STATUS = { new: 'New', in_review: 'In review', contacted: 'Contacted', resolved: 'Resolved' };
+  const careTag = (s) => `<span class="v22-pill ${s === 'resolved' ? 'success' : s === 'new' ? 'warning' : 'muted'}">${esc(STATUS[s] || s)}</span>`;
+  function careRows() {
+    const q = careUI.search.trim().toLowerCase();
+    return (SB.care || []).filter((r) => (careUI.status === 'all' || (careUI.status === 'open' ? r.status !== 'resolved' : r.status === careUI.status))
+      && (careUI.kind === 'all' || r.kind === careUI.kind)
+      && (salonFilter === 'all' || !r.salon_id || r.salon_id === salonFilter)
+      && (!q || [r.reference, r.customer_name, r.phone, r.salon_name, r.message].some((x) => String(x || '').toLowerCase().includes(q))));
+  }
+  function renderCare() {
+    const all = SB.care || [], rows = careRows();
+    const open = all.filter((r) => r.status !== 'resolved');
+    const stat = (t, v) => `<div class="v22-stat"><span>${esc(t)}</span><strong>${esc(v)}</strong></div>`;
+    return `<div class="v22-root" data-v23-root="care"><div class="v22-stats">${stat('Open requests', open.length)}${stat('New today', all.filter((r) => String(r.created_at).slice(0, 10) === today()).length)}${stat('Complaints open', open.filter((r) => r.kind === 'complaint').length)}${stat('Account deletions', open.filter((r) => r.kind === 'account_deletion').length)}</div>
+    <section class="v22-panel"><div class="v22-panel-head"><div><h2>Customer Care</h2><p>Complaints and requests sent from the Saloné app. Replies go to the customer’s app inbox.</p></div></div>
+    <div class="v22-filters"><label>Search<input class="field" type="search" id="v23-care-search" placeholder="Reference, name, phone or salon" value="${esc(careUI.search)}"></label>
+    <label>Status<select class="field-select" id="v23-care-status">${[['open', 'Open'], ['all', 'All'], ['new', 'New'], ['in_review', 'In review'], ['contacted', 'Contacted'], ['resolved', 'Resolved']].map(([v, l]) => `<option value="${v}" ${careUI.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label>Type<select class="field-select" id="v23-care-kind">${[['all', 'All types'], ['complaint', 'Complaints'], ['account_deletion', 'Account deletions']].map(([v, l]) => `<option value="${v}" ${careUI.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="table-wrap"><table class="rows-table v22-table"><thead><tr><th>Reference</th><th>Type</th><th>Customer</th><th>Salon</th><th>Received</th><th>Status</th><th>Action</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><strong>${esc(r.reference)}</strong></td><td>${esc(KIND[r.kind] || r.kind)}</td><td><strong>${esc(r.customer_name || 'Deleted account')}</strong><small>${esc(r.phone || '—')}</small></td><td>${esc(r.salon_name || 'Saloné (general)')}</td><td>${esc(when(r.created_at))}</td><td>${careTag(r.status)}</td><td><button class="btnx secondary small" data-v23="care-open" data-id="${esc(r.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">No requests here.</div></td></tr>'}
+    </tbody></table></div><p class="v22-note">Salon managers see complaints about their salon. The business administrator sees every request and handles account deletions.</p></section></div>`;
+  }
+  function careModal(id) {
+    const r = (SB.care || []).find((x) => x.id === id);
+    if (!r) return toast('Request not found.', true);
+    const canManage = hasAccess('care.manage');
+    const isDel = r.kind === 'account_deletion';
+    const facts = [['Customer', r.customer_name || 'Deleted account'], ['Mobile', r.phone], ['Email', r.email], ['Salon', r.salon_name || 'Saloné (general)'], ['Received', when(r.created_at)], ['Bookings', String(r.bookings ?? '—')]]
+      .concat(isDel ? [['Upcoming bookings', String(r.upcoming ?? 0)], ['Wallet balance', r.wallet == null ? '—' : aed(r.wallet)]] : []);
+    showModal(`${esc(r.reference)} · ${esc(KIND[r.kind] || r.kind)}`, `<form id="v23-care-form" data-id="${esc(r.id)}">
+      <div class="v22-facts">${facts.map(([l, v]) => `<div><small>${esc(l)}</small><b>${esc(v || '—')}</b></div>`).join('')}</div>
+      <label>Message from the customer</label><div class="rule-note" style="white-space:pre-wrap">${esc(r.message)}</div>
+      ${r.reply ? `<label>Reply sent to the app</label><div class="rule-note">${esc(r.reply)}</div>` : ''}
+      <label>Status</label><select class="field-select" name="status" ${canManage ? '' : 'disabled'}>${Object.entries(STATUS).filter(([v]) => !(isDel && v === 'resolved')).map(([v, l]) => `<option value="${v}" ${r.status === v ? 'selected' : ''}>${l}</option>`).join('')}${isDel && r.status === 'resolved' ? '<option value="resolved" selected>Resolved</option>' : ''}</select>
+      <label>Internal note (team only)</label><textarea class="field" name="note" rows="2" maxlength="600" ${canManage ? '' : 'disabled'}>${esc(r.staff_note || '')}</textarea>
+      ${r.customer_id ? `<label>${r.reply ? 'Send another reply' : 'Reply to the customer'} (appears in her app inbox)</label><textarea class="field" name="reply" rows="3" maxlength="600" placeholder="Optional" ${canManage ? '' : 'disabled'}></textarea>` : ''}
+      ${isDel && r.status !== 'resolved' ? `<div class="rule-note"><b>Account deletion:</b> deletes her Saloné account, profile, wallet, reviews and memberships. Salons keep her past appointments with her name only. Upcoming bookings must be cancelled first.${r.wallet > 0 ? ` Her wallet balance of ${aed(r.wallet)} must be refunded to her bank card.` : ''}</div>` : ''}
+      <div class="dialog-footer"><button type="button" class="btnx secondary" data-action="close">Close</button>
+      ${isDel && r.status !== 'resolved' && hasAccess('care.delete') ? `<button type="button" class="btnx danger" data-v23="care-delete" data-id="${esc(r.id)}">Delete account</button>` : ''}
+      ${canManage && !(isDel && r.status === 'resolved') ? '<button type="submit" class="btnx">Save</button>' : ''}</div></form>`);
+  }
+
+  /* ---------- Finance: bank refunds to send, and refunds that reach the customer ---------- */
+  function bankPanel() {
+    const list = (data?.bookings || []).filter((b) => b.bank_refund_status === 'pending' && (salonFilter === 'all' || b.salon_id === salonFilter));
+    if (!list.length) return '';
+    return `<section class="v22-panel" style="margin-bottom:16px"><div class="v22-panel-head"><div><h2>Bank refunds to send</h2><p>Customers who couldn’t make it and chose a refund to their bank card. Send the refund, then mark it sent: the customer is told in the app.</p></div></div>
+      <div class="table-wrap"><table class="rows-table v22-table"><thead><tr><th>Booking ID</th><th>Guest</th><th>Salon</th><th>Appointment</th><th>Card</th><th>Amount</th><th>Action</th></tr></thead><tbody>
+      ${list.map((b) => `<tr><td><strong>${esc(b.id)}</strong></td><td><strong>${esc(b.guest_name)}</strong><small>${esc(b.customer_phone)}</small></td><td>${esc(salonName(b.salon_id))}</td><td>${esc(b.day)}</td><td>${b.card_last4 ? '•••• ' + esc(b.card_last4) : 'Apple Pay'}</td><td><b>${aed(b.bank_refund_amount)}</b></td><td>${hasAccess('finance.refund.review') ? `<button class="btnx small" data-v23="bank-sent" data-id="${esc(b.id)}">Mark as sent</button>` : '<small>Manager</small>'}</td></tr>`).join('')}
+      </tbody></table></div></section>`;
+  }
+  function refundRequestModal(id) {
+    const b = (data?.bookings || []).find((x) => x.id === id);
+    if (!b || !hasAccess('finance.refund.request')) return toast('Access denied.', true);
+    const held = (extras.v22RefundRecords[b.id] || []).filter((x) => ['requested', 'approved', 'processed'].includes(x.status)).reduce((s, x) => s + Number(x.amount || 0), 0);
+    const paid = r2(b.amount_paid || 0);
+    const left = r2(Math.max(0, paid - Math.max(held, b.refunded_amount || 0)));
+    if (left <= 0.009) return toast(paid > 0 ? 'This booking has already been refunded.' : 'Nothing has been paid for this booking yet.', true);
+    const app = String(b.user_id || '').match(UUID), card = ['card', 'apple_pay'].includes(b.db_payment_method);
+    const opts = [app && ['wallet', 'Saloné wallet (right away)'], card && ['bank', 'Bank card (up to 2 weeks)'], ['cash', 'Cash at the salon']].filter(Boolean);
+    showModal('Request refund · ' + esc(id), `<form id="v23-refund-form" data-id="${esc(id)}"><div class="v22-facts"><div><small>Guest</small><b>${esc(b.guest_name || 'Guest')}</b></div><div><small>Paid</small><b>${aed(paid)}</b></div><div><small>Available to refund</small><b>${aed(left)}</b></div></div>
+      <label>Refund amount (AED)</label><input type="number" name="amount" step="0.01" min="0.01" max="${left.toFixed(2)}" class="field" value="${left.toFixed(2)}" required>
+      <label>Refund to</label><select class="field-select" name="to">${opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+      <label>Refund reason</label><textarea name="reason" class="field" minlength="8" maxlength="400" rows="3" required placeholder="Enter the reason for the refund"></textarea>
+      <p class="v22-note">A manager approves the request; when it is marked processed, the money goes back to the customer and she is told in the app.</p>
+      <div class="dialog-footer"><button type="button" data-action="close" class="btnx secondary">Cancel</button><button type="submit" class="btnx">Submit refund request</button></div></form>`);
+  }
+
+  /* ---------- Sections, rights and screens ---------- */
+  if (!nav.some((x) => x[0] === 'care')) {
+    const at = nav.findIndex((x) => x[0] === 'app-users');
+    nav.splice(at >= 0 ? at + 1 : 1, 0, ['care', '✆', 'Customer Care']);
+  }
+  VIEWS_BY_PAGE.care = 'care.view';
+  titles.care = ['CUSTOMER CARE', 'Customer <em>care.</em>', 'Complaints and account requests from the Saloné app.'];
+  const group = { title: 'Customer care', rights: [['care.view', 'View complaints and requests'], ['care.manage', 'Update, reply to and resolve requests'], ['care.delete', 'Delete customer accounts on request']] };
+  if (!ACCESS_GROUPS.some((g) => g.title === group.title)) ACCESS_GROUPS.push(group);
+  for (const [id] of group.rights) { if (!RIGHTS.includes(id)) RIGHTS.push(id); if (!ALL_ACCESS.includes(id)) ALL_ACCESS.push(id); }
+  for (const role of partnerRoles()) {
+    const grant = role.id === 'owner' ? ['care.view', 'care.manage', 'care.delete'] : role.id === 'manager' ? ['care.view', 'care.manage'] : role.id === 'reception' ? ['care.view'] : [];
+    role.rights ||= []; for (const r of grant) if (!role.rights.includes(r)) role.rights.push(r);
+  }
+
+  const renderBefore = render;
+  render = function () {
+    renderBefore();
+    if (!token || !data) return;
+    const root = $('partner-content');
+    if (!root || !pageAllowed(tab)) return;
+    if (tab === 'care') { root.innerHTML = renderCare(); const banner = $('identity-banner'); if (banner) banner.innerHTML = ''; if (typeof enforceButtonRights === 'function') enforceButtonRights(root); }
+    if (tab === 'finance' && hasAccess('finance.view')) root.insertAdjacentHTML('afterbegin', bankPanel());
+  };
+  const refreshCare = () => { const root = $('partner-content'); if (root && tab === 'care') root.innerHTML = renderCare(); };
+
+  window.addEventListener('click', async (ev) => {
+    const el = ev.target.closest('[data-v23],[data-v22="refund"],[data-v22="refund-review"][data-decision="processed"]');
+    if (!el || !token) return;
+    const a = el.dataset.v23;
+    if (!a && el.dataset.v22 === 'refund') { ev.preventDefault(); ev.stopImmediatePropagation(); refundRequestModal(el.dataset.id); return; }
+    if (!a && el.dataset.v22 === 'refund-review') {
+      // Processing a refund: the money goes back to the customer
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!hasAccess('finance.refund.review')) return toast('Not authorized.', true);
+      const b = (data?.bookings || []).find((x) => x.id === el.dataset.id);
+      const rec = (extras.v22RefundRecords[el.dataset.id] || []).find((x) => x.id === el.dataset.ref);
+      if (!b || !rec || rec.status !== 'approved') return toast('Refund status has changed.', true);
+      const label = { wallet: 'to her Saloné wallet', bank: 'to her bank card', cash: 'in cash' }[rec.to || 'cash'];
+      if (!window.confirm(`Refund ${aed(rec.amount)} ${label} now?`)) return;
+      try {
+        await sbRpc('salon_refund_booking', { p_booking: b._uuid, p_amount: Number(rec.amount), p_to: rec.to || 'cash', p_reason: rec.reason });
+        Object.assign(rec, { status: 'processed', reviewedAt: new Date().toISOString(), reviewedBy: effectiveIdentity()?.email || 'Manager', db: true });
+        extrasSave(); closeModal(); await load(); toast('Refunded ' + aed(rec.amount) + ' ' + label + '. The customer is told in the app.');
+      } catch (err) { toast(sbErr(err), true); }
+      return;
+    }
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    try {
+      if (a === 'care-open') return careModal(el.dataset.id);
+      if (a === 'care-delete') {
+        if (!hasAccess('care.delete')) return toast('Only the business administrator can delete accounts.', true);
+        const r = (SB.care || []).find((x) => x.id === el.dataset.id);
+        if (!r || !window.confirm(`Delete ${r.customer_name || 'this customer'}’s Saloné account permanently? This can’t be undone.`)) return;
+        const res = await sbRpc('care_complete_deletion', { p_id: r.id });
+        closeModal(); await load(); tab = 'care'; render();
+        toast('Account deleted.' + (res?.wallet_balance > 0 ? ' Refund her wallet balance of ' + aed(res.wallet_balance) + ' to her bank card.' : ''));
+        return;
+      }
+      if (a === 'bank-sent') {
+        const b = (data?.bookings || []).find((x) => x.id === el.dataset.id);
+        if (!b) return;
+        const ref = window.prompt(`Bank transfer reference for ${aed(b.bank_refund_amount)} to ${b.guest_name} (optional):`, '');
+        if (ref === null) return;
+        await sbRpc('salon_bank_refund_sent', { p_booking: b._uuid, p_reference: ref });
+        await load(); toast('Marked as sent. The customer is told in the app.');
+      }
+    } catch (err) { toast(sbErr(err), true); }
+  }, true);
+
+  window.addEventListener('submit', async (ev) => {
+    const form = ev.target;
+    if (!form || !token) return;
+    if (form.id === 'v23-care-form') {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      if (!hasAccess('care.manage')) return toast('You can view requests but not change them.', true);
+      const f = new FormData(form);
+      try {
+        await sbRpc('care_update', { p_id: form.dataset.id, p_status: String(f.get('status')), p_note: String(f.get('note') || ''), p_reply: String(f.get('reply') || '') || null });
+        closeModal(); await load(); toast(String(f.get('reply') || '').trim() ? 'Saved. Your reply is in the customer’s app inbox.' : 'Saved.');
+      } catch (err) { toast(sbErr(err), true); }
+      return;
+    }
+    if (form.id === 'v23-refund-form') {
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      const b = (data?.bookings || []).find((x) => x.id === form.dataset.id);
+      const f = new FormData(form), amount = r2(f.get('amount')), reason = String(f.get('reason') || '').trim(), to = String(f.get('to'));
+      const max = Number(form.querySelector('[name=amount]').max);
+      if (!b || !(amount > 0) || amount > max + 0.009) return toast('Enter a refund amount within the available paid balance.', true);
+      if (reason.length < 8) return toast('Enter a more specific refund reason.', true);
+      (extras.v22RefundRecords[b.id] ||= []).push({ id: 'RF-' + Date.now(), amount, to, reason, status: 'requested', requestedAt: new Date().toISOString(), requestedBy: effectiveIdentity()?.email || 'Employee' });
+      extrasSave(); closeModal(); render(); toast('Refund request recorded for review.');
+      return;
+    }
+    // Offers / promo codes: the rules the app follows (checked before the portal saves)
+    if (form.id === 'v13-campaign-form') {
+      const f = new FormData(form), pct = Number(f.get('percent'));
+      const bad = !(pct > 0 && pct <= 70) ? 'Discounts can be at most 70% off.'
+        : form.dataset.kind === 'code' && !/^[A-Za-z0-9]{4,16}$/.test(String(f.get('code') || '')) ? 'A promo code has 4–16 letters or numbers, e.g. GLOW15.' : '';
+      if (bad) { ev.preventDefault(); ev.stopImmediatePropagation(); toast(bad, true); }
+    }
+  }, true);
+
+  document.addEventListener('input', (ev) => { if (ev.target.id === 'v23-care-search') { careUI.search = ev.target.value; refreshCare(); const s = $('v23-care-search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } } }, true);
+  document.addEventListener('change', (ev) => {
+    if (ev.target.id === 'v23-care-status') { careUI.status = ev.target.value; refreshCare(); }
+    if (ev.target.id === 'v23-care-kind') { careUI.kind = ev.target.value; refreshCare(); }
+  }, true);
+
+  // Short explanations on the Offers page (how the app uses them)
+  const offersBefore = renderOffers;
+  renderOffers = function () {
+    return `<div class="rule-note"><b>In the app:</b> offers apply automatically to their services; promo codes are typed at checkout (once per customer); packages are fixed services at one price. Every discount is paid by card or Apple Pay, one per booking. Membership discounts can be paid any way.</div>` + offersBefore();
+  };
 })();
 </script>
 </body></html>
